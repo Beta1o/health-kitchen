@@ -3154,11 +3154,25 @@ function loadSupabase() {
   return new Promise(res => {
     const sc = document.createElement("script");
     sc.src = "vendor/supabase-2.117.2.min.js";
-    sc.onload = () => { sb = window.supabase.createClient(SUPA.url, SUPA.anonKey, { auth: { persistSession: true, autoRefreshToken: true } }); res(sb); };
+    sc.onload = () => {
+      sb = window.supabase.createClient(SUPA.url, SUPA.anonKey, { auth: { persistSession: true, autoRefreshToken: true } });
+      // a password-reset email link signs the user in with a recovery session: ask for the new password here
+      sb.auth.onAuthStateChange(ev => { if (ev === "PASSWORD_RECOVERY") setTimeout(async () => {
+        for (;;) {
+          const pw = prompt("Choose a new password (at least 8 characters):"); if (pw === null) return;
+          if (pw.length < 8) continue;
+          const { error } = await sb.auth.updateUser({ password: pw });
+          if (!error) { history.replaceState(null, "", location.pathname); return alert("Password changed. You are signed in."); }
+          alert(error.message);
+        }
+      }, 300); });
+      res(sb);
+    };
     sc.onerror = () => res(null);
     document.head.append(sc);
   });
 }
+if (SUPA && /type=recovery/.test(location.hash)) loadSupabase();   // open the reset link's session at once
 const sbErr = (e, status = 400) => { const x = new Error(e?.message || String(e)); x.code = e?.code || ""; x.status = /JWT|not authenticated|Invalid login/i.test(x.message) ? 401 : status; return x; };
 const SB_UNITS = ["g", "kg", "ml", "l", "tsp", "tbsp", "piece", "clove", "slice", "pinch", "to taste"];
 const SB_EXCLUDED = /(?<![A-Za-zÀ-ɏ؀-ۿऀ-ॿঀ-৿])(pork|bacon|ham|lard|prosciutto|pancetta|pepperoni|salami|gelatine?|jell-?o|wines?|beers?|rum|brandy|vodka|whiske?y|sake|mirin|liqueurs?|sherry|champagne|cerdo|tocino|jam[oó]n|vino|cerveza|gelatina|porc|jambon|vin|bi[eè]re|babi|baboy|خنزير|الخنزير|نبيذ|النبيذ|بيرة|خمر|كحول|جيلاتين|सूअर|शराब|वाइन|बीयर|শূকর|মদ|ওয়াইন)(?![A-Za-zÀ-ɏ؀-ۿऀ-ॿঀ-৿])/i;
